@@ -55,7 +55,7 @@ func HandlerGetRecentOfflineDrawingsUsername(w http.ResponseWriter, r *http.Requ
 	offset := (page - 1) * pageSize
 
 	drawings, err := db.GetRecentOfflineDrawingsByUserID(r.Context(), database.GetRecentOfflineDrawingsByUserIDParams{
-		User2ID: uuid.NullUUID{
+		UserID: uuid.NullUUID{
 			UUID:  user.ID,
 			Valid: true,
 		},

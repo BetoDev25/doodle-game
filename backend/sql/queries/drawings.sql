@@ -84,17 +84,20 @@ SELECT
     d.created_at AS drawing_created_at
 FROM drawings d
 WHERE d.isOffline = true
-  AND d.user2_id = $1
+  AND d.finished_strokes <> '[]'::jsonb
+  AND (d.user_id = $1 OR d.user2_id = $1)
 ORDER BY d.created_at DESC, d.id DESC
 LIMIT $2 OFFSET $3;
 
 -- name: GetTotalOfflineDrawings :one
 SELECT COUNT(*)
-FROM drawings
-WHERE isOffline = true;
+FROM drawings d
+WHERE isOffline = true
+  AND d.finished_strokes <> '[]'::jsonb;
 
 -- name: GetTotalOfflineDrawingsByUserID :one
 SELECT COUNT(*)
-FROM drawings
-WHERE user2_id = $1
-    AND isOffline = true;
+FROM drawings d
+WHERE d.isOffline = true
+  AND d.finished_strokes <> '[]'::jsonb
+  AND (d.user_id = $1 OR d.user2_id = $1);

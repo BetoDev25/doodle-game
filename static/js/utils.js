@@ -21,6 +21,22 @@ async function getRecentFavorites(username, page) {
     return data;
 }
 
+async function getRecentSketchesByUsername(username, page) {
+    console.log("getRecentSketchesByUsername called")
+    const response = await fetch(`/api/offlineDrawings/${username}/drawings/${page}`);
+    if (!response.ok) {
+        return null;
+    }
+    const data = await response.json();
+
+    if (page > data.total_pages && data.total_pages > 0) {
+        window.location.href = `/profile/${username}/matches/${data.total_pages}`;
+        return null;
+    }
+
+    return data;
+}
+
 async function getRecentMatchesByUsername(username, page) {
     const response = await fetch(`/api/profile/${username}/matches/${page}`);
     if (!response.ok) {

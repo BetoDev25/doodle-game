@@ -66,6 +66,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const matchesLink = document.querySelector('.mini-nav-link-matches');
         const favoritesLink = document.querySelector('.mini-nav-link-favorites');
+        const sketchesLink = document.querySelector('.mini-nav-link-sketches');
 
         if (matchesLink) {
             matchesLink.href = `/profile/${username}/matches/${currentPage}`;
@@ -73,8 +74,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (favoritesLink) {
             favoritesLink.href = `/profile/${username}/favorites/${currentPage}`;
         }
+        if (sketchesLink) {
+            sketchesLink.href = `/profile/${username}/sketches/${currentPage}`;
+        }
 
-        // Load matches or favorites
+        // Load matches or favorites or sketches
         let data = null;
         let title = '';
 
@@ -87,6 +91,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         } else if (section === 'matches') {
             data = await getRecentMatchesByUsername(username, currentPage);
             title = 'Recent Matches';
+            if (data) {
+                renderDrawings(data, title, window.profileUser?.id);
+            }
+        } else if (section === 'sketches') {
+            data = await getRecentSketchesByUsername(username, currentPage);
+            console.log('sketches by username:', data); // DEBUG
+            title = 'Recent Sketches';
             if (data) {
                 renderDrawings(data, title, window.profileUser?.id);
             }
@@ -158,13 +169,13 @@ function renderAvatar(user) {
 function renderDrawings(data, title, profileUserId) {
     const grid = document.getElementById('drawings-grid');
 
-    const items = data.matches || data.favorites || [];
+    const items = data.matches || data.favorites || data.drawings || [];
     const totalPages = data.total_pages || 0;
     const currentPage = data.current_page || 1;
     const username = data.username || '';
 
     if (items.length === 0) {
-        grid.innerHTML = `<h2>${title}</h2><p>No drawings yet.</p>`;
+        grid.innerHTML = `<h2>${title}</h2><p>No sketches yet.</p>`;
         return;
     }
 
@@ -172,10 +183,10 @@ function renderDrawings(data, title, profileUserId) {
 
     items.forEach(item => {
         let dateStr = 'Unknown date';
-        if (item.MatchCreatedAt) {
+        const rawDate = item.MatchCreatedAt || item.DrawingCreatedAt;
+        if (rawDate) {
             try {
-                const timeStr = item.MatchCreatedAt.replace('Z', '');
-                const date = new Date(timeStr);
+                const date = new Date(rawDate);
                 if (!isNaN(date.getTime())) {
                     dateStr = date.toLocaleDateString('en-US', {
                         year: 'numeric',
@@ -189,7 +200,7 @@ function renderDrawings(data, title, profileUserId) {
         }
 
         html += `
-            <div class="drawing-card" data-match-id="${item.MatchID}">
+            <div class="drawing-card" data-match-id="${item.MatchID || item.DrawingID}">
                 <div class="drawing-canvas-stack thumbnail-stack">
                     <canvas class="layer-canvas thumbnail-background" width="200" height="150"></canvas>
                     <canvas class="layer-canvas thumbnail-doodle"     width="200" height="150"></canvas>
@@ -262,6 +273,11 @@ function renderDrawings(data, title, profileUserId) {
             overlayStrokes = item.Drawing1Finished;
         }
 
+        if (item.DrawingID) {
+            doodleStrokes = item.DrawingDoodle;
+            overlayStrokes = item.DrawingFinished;
+        }
+
         // Background
         bgCtx.globalCompositeOperation = 'source-over';
         bgCtx.fillStyle = '#ffffff';
@@ -274,7 +290,11 @@ function renderDrawings(data, title, profileUserId) {
         renderDrawingStrokes(drawCtx, overlayStrokes, W, H);
 
         card.addEventListener('click', () => {
-            window.location.href = `/match/${item.MatchID}`;
+            if (item.MatchID){
+                window.location.href = `/match/${item.MatchID}`;
+            } else if (item.DrawingID) {
+                window.location.href = `/sketch/${item.DrawingID}`;
+            }
         });
     });
 }

@@ -291,15 +291,16 @@ SELECT
     d.created_at AS drawing_created_at
 FROM drawings d
 WHERE d.isOffline = true
-  AND d.user2_id = $1
+  AND d.finished_strokes <> '[]'::jsonb
+  AND (d.user_id = $1 OR d.user2_id = $1)
 ORDER BY d.created_at DESC, d.id DESC
 LIMIT $2 OFFSET $3
 `
 
 type GetRecentOfflineDrawingsByUserIDParams struct {
-	User2ID uuid.NullUUID
-	Limit   int32
-	Offset  int32
+	UserID uuid.NullUUID
+	Limit  int32
+	Offset int32
 }
 
 type GetRecentOfflineDrawingsByUserIDRow struct {
@@ -310,7 +311,7 @@ type GetRecentOfflineDrawingsByUserIDRow struct {
 }
 
 func (q *Queries) GetRecentOfflineDrawingsByUserID(ctx context.Context, arg GetRecentOfflineDrawingsByUserIDParams) ([]GetRecentOfflineDrawingsByUserIDRow, error) {
-	rows, err := q.db.QueryContext(ctx, getRecentOfflineDrawingsByUserID, arg.User2ID, arg.Limit, arg.Offset)
+	rows, err := q.db.QueryContext(ctx, getRecentOfflineDrawingsByUserID, arg.UserID, arg.Limit, arg.Offset)
 	if err != nil {
 		return nil, err
 	}
@@ -339,8 +340,9 @@ func (q *Queries) GetRecentOfflineDrawingsByUserID(ctx context.Context, arg GetR
 
 const getTotalOfflineDrawings = `-- name: GetTotalOfflineDrawings :one
 SELECT COUNT(*)
-FROM drawings
+FROM drawings d
 WHERE isOffline = true
+  AND d.finished_strokes <> '[]'::jsonb
 `
 
 func (q *Queries) GetTotalOfflineDrawings(ctx context.Context) (int64, error) {
@@ -352,13 +354,14 @@ func (q *Queries) GetTotalOfflineDrawings(ctx context.Context) (int64, error) {
 
 const getTotalOfflineDrawingsByUserID = `-- name: GetTotalOfflineDrawingsByUserID :one
 SELECT COUNT(*)
-FROM drawings
-WHERE user2_id = $1
-    AND isOffline = true
+FROM drawings d
+WHERE d.isOffline = true
+  AND d.finished_strokes <> '[]'::jsonb
+  AND (d.user_id = $1 OR d.user2_id = $1)
 `
 
-func (q *Queries) GetTotalOfflineDrawingsByUserID(ctx context.Context, user2ID uuid.NullUUID) (int64, error) {
-	row := q.db.QueryRowContext(ctx, getTotalOfflineDrawingsByUserID, user2ID)
+func (q *Queries) GetTotalOfflineDrawingsByUserID(ctx context.Context, userID uuid.NullUUID) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getTotalOfflineDrawingsByUserID, userID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
