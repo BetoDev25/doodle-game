@@ -14,19 +14,88 @@ import (
 	"github.com/google/uuid"
 )
 
-const addFavorite = `-- name: AddFavorite :exec
-INSERT INTO favorites (user_id, match_id)
-VALUES ($1, $2)
+const addFavorite = `-- name: AddFavorite :execrows
+INSERT INTO favorites (user_id, match_id, drawing_id)
+VALUES ($1, $2, $3)
+ON CONFLICT DO NOTHING
 `
 
 type AddFavoriteParams struct {
-	UserID  uuid.NullUUID
-	MatchID uuid.UUID
+	UserID    uuid.NullUUID
+	MatchID   uuid.NullUUID
+	DrawingID uuid.NullUUID
 }
 
-func (q *Queries) AddFavorite(ctx context.Context, arg AddFavoriteParams) error {
-	_, err := q.db.ExecContext(ctx, addFavorite, arg.UserID, arg.MatchID)
-	return err
+func (q *Queries) AddFavorite(ctx context.Context, arg AddFavoriteParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, addFavorite, arg.UserID, arg.MatchID, arg.DrawingID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const getMostRecentDrawingFavoritesByUsername = `-- name: GetMostRecentDrawingFavoritesByUsername :many
+SELECT 
+    d.id AS drawing_id,
+    d.created_at AS drawing_created_at,
+    f.created_at AS favorited_at,
+    d.user_id AS drawing_user_id,
+    d.user2_id AS drawing_user2_id,
+    d.doodle_strokes AS drawing_doodle,
+    d.finished_strokes AS drawing_finished
+FROM favorites f
+JOIN drawings d ON d.id = f.drawing_id
+WHERE f.user_id = (SELECT id FROM users WHERE users.username = $1)
+  AND f.drawing_id IS NOT NULL
+ORDER BY f.created_at DESC
+LIMIT $2 OFFSET $3
+`
+
+type GetMostRecentDrawingFavoritesByUsernameParams struct {
+	Username string
+	Limit    int32
+	Offset   int32
+}
+
+type GetMostRecentDrawingFavoritesByUsernameRow struct {
+	DrawingID        uuid.UUID
+	DrawingCreatedAt time.Time
+	FavoritedAt      time.Time
+	DrawingUserID    uuid.NullUUID
+	DrawingUser2ID   uuid.NullUUID
+	DrawingDoodle    json.RawMessage
+	DrawingFinished  json.RawMessage
+}
+
+func (q *Queries) GetMostRecentDrawingFavoritesByUsername(ctx context.Context, arg GetMostRecentDrawingFavoritesByUsernameParams) ([]GetMostRecentDrawingFavoritesByUsernameRow, error) {
+	rows, err := q.db.QueryContext(ctx, getMostRecentDrawingFavoritesByUsername, arg.Username, arg.Limit, arg.Offset)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetMostRecentDrawingFavoritesByUsernameRow
+	for rows.Next() {
+		var i GetMostRecentDrawingFavoritesByUsernameRow
+		if err := rows.Scan(
+			&i.DrawingID,
+			&i.DrawingCreatedAt,
+			&i.FavoritedAt,
+			&i.DrawingUserID,
+			&i.DrawingUser2ID,
+			&i.DrawingDoodle,
+			&i.DrawingFinished,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getMostRecentFavoritesByUsername = `-- name: GetMostRecentFavoritesByUsername :many
@@ -51,6 +120,7 @@ JOIN drawings d2 ON d2.id = m.drawing2_id
 LEFT JOIN users u1 ON u1.id = d1.user_id
 LEFT JOIN users u2 ON u2.id = d2.user_id
 WHERE f.user_id = (SELECT id FROM users WHERE users.username = $1)
+    AND f.match_id is NOT NULL
 ORDER BY f.created_at DESC
 LIMIT $2 OFFSET $3
 `
@@ -114,18 +184,63 @@ func (q *Queries) GetMostRecentFavoritesByUsername(ctx context.Context, arg GetM
 	return items, nil
 }
 
-const getTotalFavoritesByUsername = `-- name: GetTotalFavoritesByUsername :one
+const getTotalDrawingFavoritesByUsername = `-- name: GetTotalDrawingFavoritesByUsername :one
 SELECT COUNT(*)
 FROM favorites f
 JOIN users u ON u.id = f.user_id
 WHERE u.username = $1
+  AND f.drawing_id IS NOT NULL
 `
 
-func (q *Queries) GetTotalFavoritesByUsername(ctx context.Context, username string) (int64, error) {
-	row := q.db.QueryRowContext(ctx, getTotalFavoritesByUsername, username)
+func (q *Queries) GetTotalDrawingFavoritesByUsername(ctx context.Context, username string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getTotalDrawingFavoritesByUsername, username)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
+}
+
+const getTotalMatchFavoritesByUsername = `-- name: GetTotalMatchFavoritesByUsername :one
+SELECT COUNT(*)
+FROM favorites f
+JOIN users u ON u.id = f.user_id
+WHERE u.username = $1
+  AND f.match_id IS NOT NULL
+`
+
+func (q *Queries) GetTotalMatchFavoritesByUsername(ctx context.Context, username string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, getTotalMatchFavoritesByUsername, username)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const getUserFavoritesDrawingIDs = `-- name: GetUserFavoritesDrawingIDs :many
+SELECT drawing_id
+FROM favorites
+WHERE user_id = $1
+`
+
+func (q *Queries) GetUserFavoritesDrawingIDs(ctx context.Context, userID uuid.NullUUID) ([]uuid.NullUUID, error) {
+	rows, err := q.db.QueryContext(ctx, getUserFavoritesDrawingIDs, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.NullUUID
+	for rows.Next() {
+		var drawing_id uuid.NullUUID
+		if err := rows.Scan(&drawing_id); err != nil {
+			return nil, err
+		}
+		items = append(items, drawing_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getUserFavoritesMatchIDs = `-- name: GetUserFavoritesMatchIDs :many
@@ -134,15 +249,15 @@ FROM favorites
 WHERE user_id = $1
 `
 
-func (q *Queries) GetUserFavoritesMatchIDs(ctx context.Context, userID uuid.NullUUID) ([]uuid.UUID, error) {
+func (q *Queries) GetUserFavoritesMatchIDs(ctx context.Context, userID uuid.NullUUID) ([]uuid.NullUUID, error) {
 	rows, err := q.db.QueryContext(ctx, getUserFavoritesMatchIDs, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []uuid.UUID
+	var items []uuid.NullUUID
 	for rows.Next() {
-		var match_id uuid.UUID
+		var match_id uuid.NullUUID
 		if err := rows.Scan(&match_id); err != nil {
 			return nil, err
 		}
@@ -157,33 +272,70 @@ func (q *Queries) GetUserFavoritesMatchIDs(ctx context.Context, userID uuid.Null
 	return items, nil
 }
 
-const removeFavorite = `-- name: RemoveFavorite :exec
+const removeDrawingFavorite = `-- name: RemoveDrawingFavorite :execrows
+DELETE FROM favorites
+WHERE user_id = $1 AND drawing_id = $2
+`
+
+type RemoveDrawingFavoriteParams struct {
+	UserID    uuid.NullUUID
+	DrawingID uuid.NullUUID
+}
+
+func (q *Queries) RemoveDrawingFavorite(ctx context.Context, arg RemoveDrawingFavoriteParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, removeDrawingFavorite, arg.UserID, arg.DrawingID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const removeMatchFavorite = `-- name: RemoveMatchFavorite :execrows
 DELETE FROM favorites
 WHERE user_id = $1 AND match_id = $2
 `
 
-type RemoveFavoriteParams struct {
+type RemoveMatchFavoriteParams struct {
 	UserID  uuid.NullUUID
-	MatchID uuid.UUID
+	MatchID uuid.NullUUID
 }
 
-func (q *Queries) RemoveFavorite(ctx context.Context, arg RemoveFavoriteParams) error {
-	_, err := q.db.ExecContext(ctx, removeFavorite, arg.UserID, arg.MatchID)
+func (q *Queries) RemoveMatchFavorite(ctx context.Context, arg RemoveMatchFavoriteParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, removeMatchFavorite, arg.UserID, arg.MatchID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const updateDrawingFavoritesCount = `-- name: UpdateDrawingFavoritesCount :exec
+UPDATE drawings
+SET favorites_count = favorites_count + $1
+WHERE id = $2
+`
+
+type UpdateDrawingFavoritesCountParams struct {
+	FavoritesCount int32
+	ID             uuid.UUID
+}
+
+func (q *Queries) UpdateDrawingFavoritesCount(ctx context.Context, arg UpdateDrawingFavoritesCountParams) error {
+	_, err := q.db.ExecContext(ctx, updateDrawingFavoritesCount, arg.FavoritesCount, arg.ID)
 	return err
 }
 
-const updateFavoritesCount = `-- name: UpdateFavoritesCount :exec
+const updateMatchFavoritesCount = `-- name: UpdateMatchFavoritesCount :exec
 UPDATE matches
 SET favorites_count = favorites_count + $1
 WHERE id = $2
 `
 
-type UpdateFavoritesCountParams struct {
+type UpdateMatchFavoritesCountParams struct {
 	FavoritesCount sql.NullInt32
 	ID             uuid.UUID
 }
 
-func (q *Queries) UpdateFavoritesCount(ctx context.Context, arg UpdateFavoritesCountParams) error {
-	_, err := q.db.ExecContext(ctx, updateFavoritesCount, arg.FavoritesCount, arg.ID)
+func (q *Queries) UpdateMatchFavoritesCount(ctx context.Context, arg UpdateMatchFavoritesCountParams) error {
+	_, err := q.db.ExecContext(ctx, updateMatchFavoritesCount, arg.FavoritesCount, arg.ID)
 	return err
 }

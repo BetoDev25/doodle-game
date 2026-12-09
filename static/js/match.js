@@ -193,7 +193,8 @@ function renderMatchPage(matchData) {
             }
 
             try {
-                const response = await fetch(`/api/favorites/${newState}/${matchId}`, {
+                const type = "online";
+                const response = await fetch(`/api/favorites/${newState}/${type}/${matchId}`, {
                     method: 'POST'
                 });
                 if (!response.ok) {

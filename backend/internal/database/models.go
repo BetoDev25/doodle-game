@@ -21,13 +21,15 @@ type Drawing struct {
 	CreatedAt       time.Time
 	User2ID         uuid.NullUUID
 	Isoffline       bool
+	FavoritesCount  int32
 }
 
 type Favorite struct {
 	ID        uuid.UUID
 	UserID    uuid.NullUUID
 	CreatedAt time.Time
-	MatchID   uuid.UUID
+	MatchID   uuid.NullUUID
+	DrawingID uuid.NullUUID
 }
 
 type Match struct {

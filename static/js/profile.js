@@ -3,7 +3,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const pathParts = window.location.pathname.split('/');
     const username = pathParts[2]; // /profile/{username}
     const section = pathParts[3] || 'matches';
-    const currentPage = parseInt(pathParts[4]) || 1;
+    const currentPage = parseInt(pathParts[pathParts.length - 1]) || 1;
 
     if (!username) {
         window.location.href = '/error?message=' + encodeURIComponent('Invalid profile URL');
@@ -65,17 +65,21 @@ document.addEventListener('DOMContentLoaded', async () => {
         });
 
         const matchesLink = document.querySelector('.mini-nav-link-matches');
-        const favoritesLink = document.querySelector('.mini-nav-link-favorites');
+        const favoritesMatchesLink = document.querySelector('.mini-nav-link-favoritesMatches');
         const sketchesLink = document.querySelector('.mini-nav-link-sketches');
+        const favoritesDrawingsLink = document.querySelector('.mini-nav-link-favoritesDrawings');
 
         if (matchesLink) {
             matchesLink.href = `/profile/${username}/matches/${currentPage}`;
         }
-        if (favoritesLink) {
-            favoritesLink.href = `/profile/${username}/favorites/${currentPage}`;
+        if (favoritesMatchesLink) {
+            favoritesMatchesLink.href = `/profile/${username}/favorites/matches/${currentPage}`;
         }
         if (sketchesLink) {
             sketchesLink.href = `/profile/${username}/sketches/${currentPage}`;
+        }
+        if (favoritesDrawingsLink) {
+            favoritesDrawingsLink.href = `/profile/${username}/favorites/sketches/${currentPage}`;
         }
 
         // Load matches or favorites or sketches
@@ -83,10 +87,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         let title = '';
 
         if (section === 'favorites') {
-            data = await getRecentFavorites(username, currentPage);
-            title = 'Favorite Matches';
-            if (data) {
-                renderDrawings(data, title, window.profileUser?.id);
+            const fav = pathParts[4]
+            
+            if (fav == "matches") {
+                data = await getRecentFavoritesMatches(username, currentPage);
+                title = 'Favorite Matches';
+                if (data) {
+                    renderDrawings(data, title, window.profileUser?.id);
+                }
+            } else if (fav == "sketches") {
+                data = await getRecentFavoritesDrawings(username, currentPage);
+                title = 'Favorite Sketches';
+                if (data) {
+                    renderDrawings(data, title, window.profileUser?.id);
+                }
             }
         } else if (section === 'matches') {
             data = await getRecentMatchesByUsername(username, currentPage);
@@ -96,7 +110,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             }
         } else if (section === 'sketches') {
             data = await getRecentSketchesByUsername(username, currentPage);
-            console.log('sketches by username:', data); // DEBUG
             title = 'Recent Sketches';
             if (data) {
                 renderDrawings(data, title, window.profileUser?.id);
@@ -237,9 +250,9 @@ function renderDrawings(data, title, profileUserId) {
     // Pagination click listeners
     document.querySelectorAll('.page-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-            const page = btn.dataset.page;
-            const section = window.location.pathname.split('/')[3];
-            window.location.href = `/profile/${username}/${section}/${page}`;
+            const parts = window.location.pathname.split('/');
+            parts[parts.length - 1] = btn.dataset.page;
+            window.location.href = parts.join('/');
         });
     });
 

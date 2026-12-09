@@ -96,6 +96,18 @@ func main() {
 		http.ServeFile(w, r, "./static/profile.html")
 	})
 
+	// Profile favorites (nested: /profile/{username}/favorites/{kind}/{page})
+	mux.HandleFunc("/profile/{username}/favorites/{kind}/{page}", func(w http.ResponseWriter, r *http.Request) {
+		username := r.PathValue("username")
+
+		if _, err := db.GetUserByUsername(r.Context(), username); err != nil {
+			http.Redirect(w, r, "/error?message="+url.QueryEscape("User not found"), http.StatusSeeOther)
+			return
+		}
+
+		http.ServeFile(w, r, "./static/profile.html")
+	})
+
 	// Redirect /profile/{username} to /profile/{username}/matches/1
 	mux.HandleFunc("/profile/{username}", handlers.Middleware(cfg, db, func(w http.ResponseWriter, r *http.Request) {
 		pathParts := strings.Split(r.URL.Path, "/")
@@ -107,9 +119,13 @@ func main() {
 		http.Redirect(w, r, "/", http.StatusFound)
 	}))
 
-	// View Favorites
-	mux.HandleFunc("GET /api/profile/{username}/favorites/{page}", handlers.Middleware(cfg, db, func(w http.ResponseWriter, r *http.Request) {
-		handlers.HandlerGetRecentFavorites(w, r, db)
+	// View Favorites Matches
+	mux.HandleFunc("GET /api/profile/{username}/favorites/matches/{page}", handlers.Middleware(cfg, db, func(w http.ResponseWriter, r *http.Request) {
+		handlers.HandlerGetRecentFavoritesMatches(w, r, db)
+	}))
+	// View Favorites Drawings
+	mux.HandleFunc("GET /api/profile/{username}/favorites/sketches/{page}", handlers.Middleware(cfg, db, func(w http.ResponseWriter, r *http.Request) {
+		handlers.HandlerGetRecentFavoritesDrawings(w, r, db)
 	}))
 	// View Matches by Username
 	mux.HandleFunc("GET /api/profile/{username}/matches/{page}", handlers.Middleware(cfg, db, func(w http.ResponseWriter, r *http.Request) {

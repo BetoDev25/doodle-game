@@ -6,15 +6,29 @@ async function loadFavorites() {
     }
 }
 
-async function getRecentFavorites(username, page) {
-    const response = await fetch(`/api/profile/${username}/favorites/${page}`);
+async function getRecentFavoritesDrawings(username, page) {
+    const response = await fetch(`/api/profile/${username}/favorites/sketches/${page}`);
     if (!response.ok) {
         return null;
     }
     const data = await response.json();
 
     if (page > data.total_pages && data.total_pages > 0) {
-        window.location.href = `/profile/${username}/favorites/${data.total_pages}`;
+        window.location.href = `/profile/${username}/favorites/sketches/${data.total_pages}`;
+        return null;
+    }
+
+    return data;
+}
+async function getRecentFavoritesMatches(username, page) {
+    const response = await fetch(`/api/profile/${username}/favorites/matches/${page}`);
+    if (!response.ok) {
+        return null;
+    }
+    const data = await response.json();
+
+    if (page > data.total_pages && data.total_pages > 0) {
+        window.location.href = `/profile/${username}/favorites/matches/${data.total_pages}`;
         return null;
     }
 

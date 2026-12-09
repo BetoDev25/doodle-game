@@ -8,7 +8,7 @@ import (
 	"github.com/BetoDev25/doodle-game/backend/internal/database"
 )
 
-func HandlerGetRecentFavorites(w http.ResponseWriter, r *http.Request, db *database.Queries) {
+func HandlerGetRecentFavoritesMatches(w http.ResponseWriter, r *http.Request, db *database.Queries) {
 	pathParts := strings.Split(r.URL.Path, "/")
 	if len(pathParts) < 5 {
 		RespondWithError(w, http.StatusBadRequest, "Invalid URL", nil)
@@ -38,7 +38,7 @@ func HandlerGetRecentFavorites(w http.ResponseWriter, r *http.Request, db *datab
 	}
 
 	// Get total count for pagination
-	totalFavorites, err := db.GetTotalFavoritesByUsername(r.Context(), username)
+	totalFavorites, err := db.GetTotalMatchFavoritesByUsername(r.Context(), username)
 	if err != nil {
 		RespondWithError(w, http.StatusInternalServerError, "Could not get count", err)
 		return

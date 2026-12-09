@@ -125,7 +125,7 @@
                     setTimeout(() => {
                         window.location.href = '/main/';
                     }, 1500);
-                } else if (response.status === 409) {
+                } else if (response.status === 500) {
                     messageDiv.style.color = 'red';
                     messageDiv.textContent = 'Username is already taken';
                 } else {

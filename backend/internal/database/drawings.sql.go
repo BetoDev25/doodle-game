@@ -17,7 +17,7 @@ import (
 const createDrawing = `-- name: CreateDrawing :one
 INSERT INTO drawings (match_id, user_id, doodle_strokes, finished_strokes, isOffline)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, match_id, user_id, doodle_strokes, finished_strokes, created_at, user2_id, isoffline
+RETURNING id, match_id, user_id, doodle_strokes, finished_strokes, created_at, user2_id, isoffline, favorites_count
 `
 
 type CreateDrawingParams struct {
@@ -46,6 +46,7 @@ func (q *Queries) CreateDrawing(ctx context.Context, arg CreateDrawingParams) (D
 		&i.CreatedAt,
 		&i.User2ID,
 		&i.Isoffline,
+		&i.FavoritesCount,
 	)
 	return i, err
 }
@@ -60,7 +61,7 @@ func (q *Queries) DeleteDrawingByMatchID(ctx context.Context, matchID uuid.NullU
 }
 
 const getDrawingsByMatchID = `-- name: GetDrawingsByMatchID :many
-SELECT id, match_id, user_id, doodle_strokes, finished_strokes, created_at, user2_id, isoffline FROM drawings
+SELECT id, match_id, user_id, doodle_strokes, finished_strokes, created_at, user2_id, isoffline, favorites_count FROM drawings
 WHERE match_id = $1
 `
 
@@ -82,6 +83,7 @@ func (q *Queries) GetDrawingsByMatchID(ctx context.Context, matchID uuid.NullUUI
 			&i.CreatedAt,
 			&i.User2ID,
 			&i.Isoffline,
+			&i.FavoritesCount,
 		); err != nil {
 			return nil, err
 		}

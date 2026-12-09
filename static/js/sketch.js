@@ -77,8 +77,13 @@ function renderSketchPage(sketch) {
                 <label for="show-doodle-checkbox">Show Doodle</label>
             </div>
             <div class="sketch-credits">
-                <p>Started by ${sketch.User1Username || 'Deleted User'}</p>
-                <p>Finished by ${sketch.User2Username || 'Deleted User'}</p>
+                <p>Started by ${sketch.User1Username
+                    ? `<a href="/profile/${sketch.User1Username}">${sketch.User1Username}</a>`
+                    : 'Deleted User'}
+                </p>
+                <p>Finished by ${sketch.User2Username
+                    ? `<a href="/profile/${sketch.User2Username}">${sketch.User2Username}</a>`
+                    : 'Deleted User'}</p>
             </div>
         </div>
     `;
@@ -125,7 +130,8 @@ function renderSketchPage(sketch) {
             this.dataset.isFavorite = newState ? 'true' : 'false';
 
             try {
-                const response = await fetch(`/api/favorites/${newState}/${sketch.DrawingID}`, { method: 'POST' });
+                const type = "offline";
+                const response = await fetch(`/api/favorites/${newState}/${type}/${sketch.DrawingID}`, { method: 'POST' });
                 if (!response.ok) throw new Error('failed');
             } catch (error) {
                 heartIcon.textContent = newState ? '🤍' : '❤️';

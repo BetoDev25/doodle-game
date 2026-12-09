@@ -1,18 +1,33 @@
--- name: AddFavorite :exec
-INSERT INTO favorites (user_id, match_id)
-VALUES ($1, $2);
+-- name: AddFavorite :execrows
+INSERT INTO favorites (user_id, match_id, drawing_id)
+VALUES ($1, $2, $3)
+ON CONFLICT DO NOTHING;
 
--- name: RemoveFavorite :exec
+-- name: RemoveMatchFavorite :execrows
 DELETE FROM favorites
 WHERE user_id = $1 AND match_id = $2;
+
+-- name: RemoveDrawingFavorite :execrows
+DELETE FROM favorites
+WHERE user_id = $1 AND drawing_id = $2;
 
 -- name: GetUserFavoritesMatchIDs :many
 SELECT match_id
 FROM favorites
 WHERE user_id = $1;
 
--- name: UpdateFavoritesCount :exec
+-- name: GetUserFavoritesDrawingIDs :many
+SELECT drawing_id
+FROM favorites
+WHERE user_id = $1;
+
+-- name: UpdateMatchFavoritesCount :exec
 UPDATE matches
+SET favorites_count = favorites_count + $1
+WHERE id = $2;
+
+-- name: UpdateDrawingFavoritesCount :exec
+UPDATE drawings
 SET favorites_count = favorites_count + $1
 WHERE id = $2;
 
@@ -38,11 +53,36 @@ JOIN drawings d2 ON d2.id = m.drawing2_id
 LEFT JOIN users u1 ON u1.id = d1.user_id
 LEFT JOIN users u2 ON u2.id = d2.user_id
 WHERE f.user_id = (SELECT id FROM users WHERE users.username = $1)
+    AND f.match_id is NOT NULL
 ORDER BY f.created_at DESC
 LIMIT $2 OFFSET $3;
 
--- name: GetTotalFavoritesByUsername :one
+-- name: GetMostRecentDrawingFavoritesByUsername :many
+SELECT 
+    d.id AS drawing_id,
+    d.created_at AS drawing_created_at,
+    f.created_at AS favorited_at,
+    d.user_id AS drawing_user_id,
+    d.user2_id AS drawing_user2_id,
+    d.doodle_strokes AS drawing_doodle,
+    d.finished_strokes AS drawing_finished
+FROM favorites f
+JOIN drawings d ON d.id = f.drawing_id
+WHERE f.user_id = (SELECT id FROM users WHERE users.username = $1)
+  AND f.drawing_id IS NOT NULL
+ORDER BY f.created_at DESC
+LIMIT $2 OFFSET $3;
+
+-- name: GetTotalMatchFavoritesByUsername :one
 SELECT COUNT(*)
 FROM favorites f
 JOIN users u ON u.id = f.user_id
-WHERE u.username = $1;
+WHERE u.username = $1
+  AND f.match_id IS NOT NULL;
+
+-- name: GetTotalDrawingFavoritesByUsername :one
+SELECT COUNT(*)
+FROM favorites f
+JOIN users u ON u.id = f.user_id
+WHERE u.username = $1
+  AND f.drawing_id IS NOT NULL;
