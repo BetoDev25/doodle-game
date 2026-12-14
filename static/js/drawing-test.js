@@ -63,6 +63,8 @@ function showDrawingScreen() {
                         <button id="backgroundColorBtn" class="background-color-btn" style="background-color: #ffffff;" title="Set background to current color"></button>
                     </div>
 
+                    <button id="readyBtn" class="submit-sketch-btn" style="display:block;">Submit sketch</button>
+
                     <button id="readyBtn" style="display:none;">✅ Finished Drawing</button>
                 </section>
 
@@ -83,10 +85,11 @@ function showDrawingScreen() {
         </div>
     `;
 
+    const readyBtn= document.getElementById('readyBtn');
+    readyBtn.addEventListener('click', submitSketch);
     // Initialize drawing tool
     initDrawingTool();
 }
-
 
 // ============ DRAWING TOOL CODE ============
 let backgroundCanvas = null;
@@ -310,6 +313,61 @@ function endDraw(e) {
         }
         currentStroke = [];
     }
+}
+
+async function submitSketch() {
+    if (isDrawingLayerEmpty()) {
+        showToast('Your sketch is empty — draw something first!');
+        return;
+    }
+
+    if (!confirm('Submitting your sketch means someone else might finish it! Are you sure you want to submit?')) return;
+
+    const readyBtn = document.getElementById('readyBtn');
+    if (readyBtn) readyBtn.disabled = true;
+
+    try {
+        const res = await fetch('/api/drawings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+                doodle_strokes: getStrokes(),
+                is_offline: true,
+            }),
+        });
+
+        if (!res.ok) {
+            let msg = 'Sketch could not be submitted.';
+            try {
+                const data = await res.json();
+                if (data && data.error) msg = data.error;
+            } catch (_) { /* non-JSON body */ }
+            showToast(msg);
+            if (readyBtn) readyBtn.disabled = false;
+            return;
+        }
+
+        sessionStorage.setItem('justFinishedSketch', 'true');
+        window.location.href = '/play/offline/';
+    } catch (err) {
+        showToast('Sketch could not be submitted.');
+        if (readyBtn) readyBtn.disabled = false;
+    }
+}
+
+function isDrawingLayerEmpty() {
+    const c = document.getElementById('drawing-canvas');
+    if (!c) return true;
+    const cx = c.getContext('2d');
+    const { width, height } = c;
+    if (width === 0 || height === 0) return true;
+
+    const data = cx.getImageData(0, 0, width, height).data;
+    for (let i = 3; i < data.length; i += 4) {   // alpha channel
+        if (data[i] !== 0) return false;
+    }
+    return true;
 }
 
 function bindEvents() {

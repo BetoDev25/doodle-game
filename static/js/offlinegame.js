@@ -95,13 +95,13 @@ function showOfflineDrawingScreen({ mode, drawing = null }) {
                             <li id="eraserOption" class="option eraser-option" title="Eraser">🧹</li>
                         </ul>
                     </div>
-
+    
                     <!-- Background color button (below colors) -->
                     <div class="row">
                         <button id="backgroundColorBtn" class="background-color-btn" style="background-color: #ffffff;" title="Set background to current color"></button>
                     </div>
 
-                    <button id="readyBtn" class="submit-sketch-btn" style="display:block;">Submit sketch</button>
+                    <button id="readyBtn" class="submit-sketch-btn"  style="display:block;">Submit sketch</button>
                 </section>
 
                 <div class="drawing-area-wrapper">

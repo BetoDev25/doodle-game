@@ -229,6 +229,10 @@ function showToast(message) {
     });
 
     toastNotification.appendChild(toast);
+
+    setTimeout(() => {
+        toast.remove();
+    }, 5000)
 }
 
 function wireOptionalDrawingControls({ saveBtnId = 'saveBtn', bgColorBtnId = 'backgroundColorBtn' } = {}) {

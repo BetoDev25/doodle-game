@@ -6,6 +6,8 @@ let taskbarSocket = null;
 let taskbarReconnectTimer = null;
 let unreadCount = 0;
 
+let userCache = JSON.parse(localStorage.getItem('userCache')) || {};
+
 function renderTaskbar() {
     const isGuest = window.currentUser?.isGuest ?? true;
     const username = window.currentUser?.username || '';
@@ -57,8 +59,8 @@ function renderTaskbar() {
     if (!isGuest) {
         wireNotificationBell();
         const avatarImg = document.getElementById('taskbar-avatar-img');
-        if (window.currentUser?.avatar_path) {
-            avatarImg.src = window.currentUser.avatar_path + '?t=' + Date.now();
+        if (userCache.avatar_path) {
+            avatarImg.src = userCache.avatar_path + '?t=' + Date.now();
         } else {
             avatarImg.style.display = 'none';
             const canvas = document.getElementById('taskbar-avatar-canvas');
@@ -101,12 +103,14 @@ async function handleLogout() {
     }
 }
 
+let hasFetchedUser = false;
+
 async function getCurrentUser() {
-    // If we already have a user, return it
-    if (window.currentUser) {
+    // If we already revalidated with the server this page load, return cached user
+    if (hasFetchedUser && window.currentUser) {
         return window.currentUser;
     }
-    
+
     // If there's already a promise in progress, return it
     if (currentUserPromise) {
         return currentUserPromise;
@@ -115,24 +119,33 @@ async function getCurrentUser() {
     currentUserPromise = (async () => {
         try {
             const response = await fetch('/api/me');
-            
+
             if (response.ok) {
                 const user = await response.json();
-                window.currentUser = {
+                const normalized = {
                     id: user.id,
                     username: user.username,
                     isGuest: user.is_guest,
                     created_at: user.created_at,
                     bio: user.bio,
-                    avatar_path: user.avatar_path || '/avatars/default.png',
+                    avatar_path: user.avatar_path || '/avatars/default.png'
                 };
+                window.currentUser = normalized;
+                Object.assign(userCache, normalized);
                 // Store the actual username from the server
                 localStorage.setItem('guestUsername', user.username);
+                // Survives page refreshes
+                localStorage.setItem('userCache', JSON.stringify(userCache));
+                hasFetchedUser = true;
                 return window.currentUser;
             }
 
+            // Not logged in — clear any stale cache so guest state renders correctly
+            localStorage.removeItem('userCache');
+            userCache = {};
+
             let guestUsername = localStorage.getItem('guestUsername');
-            
+
             // If we have a guest username stored, use it
             // But also check if this guest already exists by trying to get it
             if (!guestUsername) {
@@ -148,7 +161,7 @@ async function getCurrentUser() {
                 },
                 body: JSON.stringify({ username: guestUsername })
             });
-            
+
             if (guestRes.ok) {
                 const guest = await guestRes.json();
                 console.log('Guest response:', guest);
@@ -160,6 +173,7 @@ async function getCurrentUser() {
                     isGuest: true,
                     avatar_path: guest.avatar_path || '/avatars/default.png',
                 };
+                hasFetchedUser = true;
                 return window.currentUser;
             }
 
@@ -168,6 +182,7 @@ async function getCurrentUser() {
                 isGuest: true,
                 id: null,
             };
+            hasFetchedUser = true;
             return window.currentUser;
         } finally {
             currentUserPromise = null;
@@ -315,8 +330,16 @@ function handleIncomingNotification(n) {
 
 // Call on page load
 document.addEventListener('DOMContentLoaded', async () => {
+    // Instant paint from cache if we have it
+    if (Object.keys(userCache).length > 0) {
+        window.currentUser = { ...userCache };
+        renderTaskbar();
+    }
+
+    // Always reconcile with the server to confirm the session is valid
     await getCurrentUser();
     renderTaskbar();
+
     if (window.currentUser && !window.currentUser.isGuest) {
         await fetchNotifications();
         connectTaskbarSocket();

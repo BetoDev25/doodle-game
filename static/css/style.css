@@ -239,6 +239,12 @@ body {
     color: #555;
 }
 
+@keyframes borderShrink {
+    100% {
+        width: 0;
+    }
+}
+
 #toastNotification {
     position: absolute;
     bottom: 0;
@@ -282,4 +288,5 @@ body {
     width: 100%;
     height: 3px;
     background: #086108;
+    animation: borderShrink 5s linear forwards;
 }
