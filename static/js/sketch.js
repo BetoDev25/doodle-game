@@ -39,16 +39,16 @@ function renderSketchPage(sketch) {
 
     // Format date
     let dateStr = 'Unknown date';
-    if (sketch.DrawingCreatedAt) {
+    if (sketch.DrawingFinishedAt) {
         try {
-            const date = new Date(sketch.DrawingCreatedAt);
+            const date = new Date(sketch.DrawingFinishedAt.Time);
             if (!isNaN(date.getTime())) {
                 dateStr = date.toLocaleDateString('en-US', {
                     year: 'numeric', month: 'long', day: 'numeric'
                 });
             }
         } catch (e) {
-            console.error('Invalid date:', sketch.DrawingCreatedAt);
+            console.error('Invalid date:', sketch.DrawingFinishedAt.Time);
         }
     }
 

@@ -196,7 +196,7 @@ function renderDrawings(data, title, profileUserId) {
 
     items.forEach(item => {
         let dateStr = 'Unknown date';
-        const rawDate = item.MatchCreatedAt || item.DrawingCreatedAt;
+        const rawDate = item.MatchCreatedAt || item.DrawingFinishedAt.Time || item.DrawingCreatedAt;
         if (rawDate) {
             try {
                 const date = new Date(rawDate);

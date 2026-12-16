@@ -22,6 +22,7 @@ type Drawing struct {
 	User2ID         uuid.NullUUID
 	Isoffline       bool
 	FavoritesCount  int32
+	FinishedAt      sql.NullTime
 }
 
 type Favorite struct {

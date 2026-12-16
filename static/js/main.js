@@ -75,7 +75,7 @@ function renderOfflineDrawings(data) {
 
     let html = `<div class="drawings-grid-container">`;
     items.forEach(item => {
-        let dateStr = formatTimeAgo(item.DrawingCreatedAt);
+        let dateStr = formatTimeAgo(item.DrawingFinishedAt);
 
         html += `
             <div class="drawing-card" data-match-id="${item.DrawingID}">

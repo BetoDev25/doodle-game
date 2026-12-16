@@ -38,6 +38,7 @@ const getMostRecentDrawingFavoritesByUsername = `-- name: GetMostRecentDrawingFa
 SELECT 
     d.id AS drawing_id,
     d.created_at AS drawing_created_at,
+    d.finished_at AS drawing_finished_at,
     f.created_at AS favorited_at,
     d.user_id AS drawing_user_id,
     d.user2_id AS drawing_user2_id,
@@ -58,13 +59,14 @@ type GetMostRecentDrawingFavoritesByUsernameParams struct {
 }
 
 type GetMostRecentDrawingFavoritesByUsernameRow struct {
-	DrawingID        uuid.UUID
-	DrawingCreatedAt time.Time
-	FavoritedAt      time.Time
-	DrawingUserID    uuid.NullUUID
-	DrawingUser2ID   uuid.NullUUID
-	DrawingDoodle    json.RawMessage
-	DrawingFinished  json.RawMessage
+	DrawingID         uuid.UUID
+	DrawingCreatedAt  time.Time
+	DrawingFinishedAt sql.NullTime
+	FavoritedAt       time.Time
+	DrawingUserID     uuid.NullUUID
+	DrawingUser2ID    uuid.NullUUID
+	DrawingDoodle     json.RawMessage
+	DrawingFinished   json.RawMessage
 }
 
 func (q *Queries) GetMostRecentDrawingFavoritesByUsername(ctx context.Context, arg GetMostRecentDrawingFavoritesByUsernameParams) ([]GetMostRecentDrawingFavoritesByUsernameRow, error) {
@@ -79,6 +81,7 @@ func (q *Queries) GetMostRecentDrawingFavoritesByUsername(ctx context.Context, a
 		if err := rows.Scan(
 			&i.DrawingID,
 			&i.DrawingCreatedAt,
+			&i.DrawingFinishedAt,
 			&i.FavoritedAt,
 			&i.DrawingUserID,
 			&i.DrawingUser2ID,

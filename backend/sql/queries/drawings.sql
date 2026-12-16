@@ -27,7 +27,8 @@ LIMIT 20 OFFSET $2;
 -- name: UpdateOfflineDrawingUser :execrows
 UPDATE drawings
 SET user2_id = $1,
-    finished_strokes = $2
+    finished_strokes = $2,
+    finished_at = NOW()
 WHERE id = $3 AND user2_id IS NULL;
 
 -- name: GetRandomUnfinishedOfflineDrawing :one
@@ -54,6 +55,7 @@ SELECT
     d.doodle_strokes AS drawing_doodle,
     d.finished_strokes AS drawing_finished,
     d.created_at AS drawing_created_at,
+    d.finished_at AS drawing_finished_at,
     COALESCE(u1.username, 'Deleted User') AS user1_username,
     u1.is_guest AS user1_is_guest,
     COALESCE(u1.avatar_path, '') AS user1_avatar_path,
@@ -70,9 +72,11 @@ SELECT
     d.id AS drawing_id,
     d.doodle_strokes AS drawing_doodle,
     d.finished_strokes AS drawing_finished,
-    d.created_at AS drawing_created_at
+    d.created_at AS drawing_created_at,
+    d.finished_at AS drawing_finished_at
 FROM drawings d
 WHERE d.isOffline = true
+  AND d.finished_strokes <> '[]'::jsonb
 ORDER BY d.created_at DESC
 LIMIT $1 OFFSET $2;
 
@@ -81,7 +85,8 @@ SELECT
     d.id AS drawing_id,
     d.doodle_strokes AS drawing_doodle,
     d.finished_strokes AS drawing_finished,
-    d.created_at AS drawing_created_at
+    d.created_at AS drawing_created_at,
+    d.finished_at AS drawing_finished_at
 FROM drawings d
 WHERE d.isOffline = true
   AND d.finished_strokes <> '[]'::jsonb

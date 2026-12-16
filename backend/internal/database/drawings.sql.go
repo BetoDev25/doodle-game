@@ -17,7 +17,7 @@ import (
 const createDrawing = `-- name: CreateDrawing :one
 INSERT INTO drawings (match_id, user_id, doodle_strokes, finished_strokes, isOffline)
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, match_id, user_id, doodle_strokes, finished_strokes, created_at, user2_id, isoffline, favorites_count
+RETURNING id, match_id, user_id, doodle_strokes, finished_strokes, created_at, user2_id, isoffline, favorites_count, finished_at
 `
 
 type CreateDrawingParams struct {
@@ -47,6 +47,7 @@ func (q *Queries) CreateDrawing(ctx context.Context, arg CreateDrawingParams) (D
 		&i.User2ID,
 		&i.Isoffline,
 		&i.FavoritesCount,
+		&i.FinishedAt,
 	)
 	return i, err
 }
@@ -61,7 +62,7 @@ func (q *Queries) DeleteDrawingByMatchID(ctx context.Context, matchID uuid.NullU
 }
 
 const getDrawingsByMatchID = `-- name: GetDrawingsByMatchID :many
-SELECT id, match_id, user_id, doodle_strokes, finished_strokes, created_at, user2_id, isoffline, favorites_count FROM drawings
+SELECT id, match_id, user_id, doodle_strokes, finished_strokes, created_at, user2_id, isoffline, favorites_count, finished_at FROM drawings
 WHERE match_id = $1
 `
 
@@ -84,6 +85,7 @@ func (q *Queries) GetDrawingsByMatchID(ctx context.Context, matchID uuid.NullUUI
 			&i.User2ID,
 			&i.Isoffline,
 			&i.FavoritesCount,
+			&i.FinishedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -148,6 +150,7 @@ SELECT
     d.doodle_strokes AS drawing_doodle,
     d.finished_strokes AS drawing_finished,
     d.created_at AS drawing_created_at,
+    d.finished_at AS drawing_finished_at,
     COALESCE(u1.username, 'Deleted User') AS user1_username,
     u1.is_guest AS user1_is_guest,
     COALESCE(u1.avatar_path, '') AS user1_avatar_path,
@@ -161,18 +164,19 @@ WHERE d.id = $1 AND d.isOffline = true
 `
 
 type GetOfflineDrawingByIDRow struct {
-	DrawingID        uuid.UUID
-	DrawingUser1ID   uuid.NullUUID
-	DrawingUser2ID   uuid.NullUUID
-	DrawingDoodle    json.RawMessage
-	DrawingFinished  json.RawMessage
-	DrawingCreatedAt time.Time
-	User1Username    string
-	User1IsGuest     sql.NullBool
-	User1AvatarPath  string
-	User2Username    string
-	User2IsGuest     sql.NullBool
-	User2AvatarPath  string
+	DrawingID         uuid.UUID
+	DrawingUser1ID    uuid.NullUUID
+	DrawingUser2ID    uuid.NullUUID
+	DrawingDoodle     json.RawMessage
+	DrawingFinished   json.RawMessage
+	DrawingCreatedAt  time.Time
+	DrawingFinishedAt sql.NullTime
+	User1Username     string
+	User1IsGuest      sql.NullBool
+	User1AvatarPath   string
+	User2Username     string
+	User2IsGuest      sql.NullBool
+	User2AvatarPath   string
 }
 
 func (q *Queries) GetOfflineDrawingByID(ctx context.Context, id uuid.UUID) (GetOfflineDrawingByIDRow, error) {
@@ -185,6 +189,7 @@ func (q *Queries) GetOfflineDrawingByID(ctx context.Context, id uuid.UUID) (GetO
 		&i.DrawingDoodle,
 		&i.DrawingFinished,
 		&i.DrawingCreatedAt,
+		&i.DrawingFinishedAt,
 		&i.User1Username,
 		&i.User1IsGuest,
 		&i.User1AvatarPath,
@@ -238,9 +243,11 @@ SELECT
     d.id AS drawing_id,
     d.doodle_strokes AS drawing_doodle,
     d.finished_strokes AS drawing_finished,
-    d.created_at AS drawing_created_at
+    d.created_at AS drawing_created_at,
+    d.finished_at AS drawing_finished_at
 FROM drawings d
 WHERE d.isOffline = true
+  AND d.finished_strokes <> '[]'::jsonb
 ORDER BY d.created_at DESC
 LIMIT $1 OFFSET $2
 `
@@ -251,10 +258,11 @@ type GetRecentOfflineDrawingsParams struct {
 }
 
 type GetRecentOfflineDrawingsRow struct {
-	DrawingID        uuid.UUID
-	DrawingDoodle    json.RawMessage
-	DrawingFinished  json.RawMessage
-	DrawingCreatedAt time.Time
+	DrawingID         uuid.UUID
+	DrawingDoodle     json.RawMessage
+	DrawingFinished   json.RawMessage
+	DrawingCreatedAt  time.Time
+	DrawingFinishedAt sql.NullTime
 }
 
 func (q *Queries) GetRecentOfflineDrawings(ctx context.Context, arg GetRecentOfflineDrawingsParams) ([]GetRecentOfflineDrawingsRow, error) {
@@ -271,6 +279,7 @@ func (q *Queries) GetRecentOfflineDrawings(ctx context.Context, arg GetRecentOff
 			&i.DrawingDoodle,
 			&i.DrawingFinished,
 			&i.DrawingCreatedAt,
+			&i.DrawingFinishedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -290,7 +299,8 @@ SELECT
     d.id AS drawing_id,
     d.doodle_strokes AS drawing_doodle,
     d.finished_strokes AS drawing_finished,
-    d.created_at AS drawing_created_at
+    d.created_at AS drawing_created_at,
+    d.finished_at AS drawing_finished_at
 FROM drawings d
 WHERE d.isOffline = true
   AND d.finished_strokes <> '[]'::jsonb
@@ -306,10 +316,11 @@ type GetRecentOfflineDrawingsByUserIDParams struct {
 }
 
 type GetRecentOfflineDrawingsByUserIDRow struct {
-	DrawingID        uuid.UUID
-	DrawingDoodle    json.RawMessage
-	DrawingFinished  json.RawMessage
-	DrawingCreatedAt time.Time
+	DrawingID         uuid.UUID
+	DrawingDoodle     json.RawMessage
+	DrawingFinished   json.RawMessage
+	DrawingCreatedAt  time.Time
+	DrawingFinishedAt sql.NullTime
 }
 
 func (q *Queries) GetRecentOfflineDrawingsByUserID(ctx context.Context, arg GetRecentOfflineDrawingsByUserIDParams) ([]GetRecentOfflineDrawingsByUserIDRow, error) {
@@ -326,6 +337,7 @@ func (q *Queries) GetRecentOfflineDrawingsByUserID(ctx context.Context, arg GetR
 			&i.DrawingDoodle,
 			&i.DrawingFinished,
 			&i.DrawingCreatedAt,
+			&i.DrawingFinishedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -389,7 +401,8 @@ func (q *Queries) UpdateDrawingFinished(ctx context.Context, arg UpdateDrawingFi
 const updateOfflineDrawingUser = `-- name: UpdateOfflineDrawingUser :execrows
 UPDATE drawings
 SET user2_id = $1,
-    finished_strokes = $2
+    finished_strokes = $2,
+    finished_at = NOW()
 WHERE id = $3 AND user2_id IS NULL
 `
 
